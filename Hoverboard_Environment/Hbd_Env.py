@@ -48,8 +48,8 @@ class Hoverboard(gymnasium.Env):
         mujoco.mj_resetData(self.hbmodel, self.hbdata)
         self.step_count = 0
 
-        th_ini = self.np_random.uniform(-np.deg2rad(15), np.deg2rad(15))
-        gamma_ini = 0
+        th_ini = self.np_random.uniform(-np.deg2rad(20), np.deg2rad(20))
+        gamma_ini = self.np_random.uniform(-np.deg2rad(20), np.deg2rad(20))
         thdot_ini = 0
         gammadot_ini = 0
 
@@ -122,6 +122,6 @@ class Hoverboard(gymnasium.Env):
         
         reward = alive_bonus + balance_reward - 0.5*xi_pen - 0.5*z_pen
         if terminated:
-            reward -= 20
+            reward -= 100
         return reward
         

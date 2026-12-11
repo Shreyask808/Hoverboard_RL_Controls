@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 import torch
+import signal
 import time
 import torch.nn.functional as F
 from torch.distributions import Normal
@@ -17,10 +18,11 @@ from PPO_Implementation.PPO_Rollout_Function import Batch_Rollout
 # =================================================================================================================================================================================================================
 # Parallel Workers definition
 Hbd_path = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/Hoverboard_MJCF_Files/hoverboard_4.xml"
-N_workers = 10
+N_workers = 5
 input_dim = 11
-Actor_Weights = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_2_Actor.pth"
-Critic_Weights = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_2_Critic.pth"
+Actor_Weights = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_4_Actor.pth"
+Critic_Weights = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_4_Critic.pth"
+alpha = 0.0017
 
 @dataclass
 class Batch:
@@ -33,6 +35,7 @@ class Batch:
     term_flags: np.ndarray
 
 def worker_fn(worker_id,xml_path,Policy_Net,Value_Function,worker_input,worker_output,discount_factor):
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
     torch.set_num_threads(1)
     env = Hoverboard(xml_path)
     cpu = torch.device("cpu")
@@ -125,42 +128,47 @@ if __name__=="__main__":
     for p in process:
         p.start()
 
-    for itr in range(iterations):
-        shared_critic.load_state_dict(Critic.state_dict())  
-        shared_actor.load_state_dict(Actor.state_dict())
-        for q in worker_inputs:
-            q.put(batchsize)
-        results = [worker_outputs.get() for _ in range(N_workers)]
-        replay_buffer = Batch(*[np.concatenate(x) for x in zip(*results)])
-        adv = replay_buffer.advantage
-        replay_buffer.advantage = (adv - adv.mean()) / (adv.std() + 1e-8)
-        buffer_dataset = PPO_Dataset(replay_buffer,device)
-        target_steps = 250                                   # steps per iteration that worked early
-        n_mb_per_epoch = max(1, target_steps // epochs)      # about 17
-        #mb_size = max(256, len(adv) // n_mb_per_epoch)
-        if (len(adv)) >= 100:
-            mb_size = 512
-        else:
-            mb_size = 64
-        train_loader = DataLoader(buffer_dataset, batch_size = mb_size, shuffle=True)
-        kl = PPO_Update(Actor,Critic,train_loader,Actor_optim,Critic_optim,epochs,clip,device)
+    try:
+        for itr in range(iterations):
+            shared_critic.load_state_dict(Critic.state_dict())  
+            shared_actor.load_state_dict(Actor.state_dict())
+            for q in worker_inputs:
+                q.put(batchsize)
+            results = [worker_outputs.get() for _ in range(N_workers)]
+            replay_buffer = Batch(*[np.concatenate(x) for x in zip(*results)])
+            adv = replay_buffer.advantage
+            replay_buffer.advantage = (adv - adv.mean()) / (adv.std() + 1e-8)
+            buffer_dataset = PPO_Dataset(replay_buffer,device)
+            target_steps = 250
+            n_mb_per_epoch = max(1, target_steps // epochs)
+            #mb_size = max(256, len(adv) // n_mb_per_epoch)
+            if (len(adv)) >= 100:
+                mb_size = 512
+            else:
+                mb_size = 64
+            train_loader = DataLoader(buffer_dataset, batch_size = mb_size, shuffle=True)
+            kl = PPO_Update(Actor,Critic,train_loader,Actor_optim,Critic_optim,epochs,clip,device)
 
-        flags = replay_buffer.term_flags.mean(axis=0).round(2)          # fraction of episodes ended by [th, gamma, xi, z]
-        std = Actor.log_std.exp().detach().cpu().numpy().round(3)       # current policy std per motor
+            flags = replay_buffer.term_flags.mean(axis=0).round(3)
+            std = Actor.log_std.exp().detach().cpu().numpy().round(3)
 
-        print(f"{itr+1}. Avg Episode Length - {replay_buffer.episode_length.mean():.3f} s, KL = {kl:.4f}, "
-            f"flags [th,gamma,xi,z] = {flags}, std = {std}")
-        if replay_buffer.episode_length.mean() >= 9.5:
-            break
+            print(f"{itr+1}. Avg Episode Length - {replay_buffer.episode_length.mean():.3f} s, KL = {kl:.4f}, "
+                f"flags [th,gamma,xi,z] = {flags}, std = {std}")
+            flag_failure = sum(flags)
+            if flag_failure <= alpha:
+                break
+
+    except KeyboardInterrupt:
+        print("\nInterrupted - saving weights.")
+    
+    tf = time.time()
+    torch.save(Actor.state_dict(),"/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_5_Actor.pth")
+    torch.save(Critic.state_dict(),"/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_5_Critic.pth")
 
     for q in worker_inputs:
         q.put(None)
     for p in process:
         p.join()
-
-    tf = time.time()
-    torch.save(Actor.state_dict(),"/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_3_Actor.pth")
-    torch.save(Critic.state_dict(),"/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_3_Critic.pth")
 
     wall_clock_time_min = np.floor((tf -t0)/60)
     wall_clock_time_sec = (tf - t0)%60
