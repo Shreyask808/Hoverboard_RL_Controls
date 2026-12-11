@@ -19,8 +19,8 @@ from PPO_Implementation.PPO_Rollout_Function import Batch_Rollout
 Hbd_path = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/Hoverboard_MJCF_Files/hoverboard_4.xml"
 N_workers = 10
 input_dim = 11
-#Actor_Weights = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_7_Actor_5W.pth"
-#Critic_Weights = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_7_Critic_5W.pth"
+Actor_Weights = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_2_Actor.pth"
+Critic_Weights = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_2_Critic.pth"
 
 @dataclass
 class Batch:
@@ -30,6 +30,7 @@ class Batch:
     log_probs: np.ndarray
     action: np.ndarray
     episode_length: np.ndarray
+    term_flags: np.ndarray
 
 def worker_fn(worker_id,xml_path,Policy_Net,Value_Function,worker_input,worker_output,discount_factor):
     torch.set_num_threads(1)
@@ -87,25 +88,15 @@ def PPO_Update(Actor, Critic, train_loader, Actor_optim, Critic_optim,epochs, cl
             Critic_optim.zero_grad()
             F.mse_loss(Critic(obs_b), tgt_b).backward()
             torch.nn.utils.clip_grad_norm_(Critic.parameters(), 0.5)
-            Critic_optim.step()
+            Critic_optim.step()  
 
-#        if actor_active:
-#            with torch.no_grad():
-#                mean, std = Actor(ds.obs)
-#                log_ratio = Normal(mean, std).log_prob(ds.action).sum(dim=1) - ds.log_prob
-#                kl = ((torch.exp(log_ratio) - 1) - log_ratio).mean().item()
-
-#            if kl > 1.5 * target_kl:
-#                actor_epoch = epoch+1
-#                actor_active = False        
-
-    return KL_value#, actor_epoch
+    return KL_value
         
 # =================================================================================================================================================================================================================
 # Synchronous PPO Architecture Definition
 epochs = 20
 batchsize = 50
-iterations = 1000
+iterations = 250
 discount_factor = 0.99
 clip = 0.2
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -115,9 +106,9 @@ if __name__=="__main__":
     mp.set_start_method("spawn")
 
     Actor = Policy_Net(input_dim,64,64,2).to(device)                                                            # Stays in GPU if available
-    #Actor.load_state_dict(torch.load(Actor_Weights,map_location=device))
+    Actor.load_state_dict(torch.load(Actor_Weights,map_location=device))
     Critic = Value_Function(input_dim,64,64,64).to(device)                                                      # Stays in GPU if available
-    #Critic.load_state_dict(torch.load(Critic_Weights,map_location=device))
+    Critic.load_state_dict(torch.load(Critic_Weights,map_location=device))
     
     Actor_optim  = optim.Adam(Actor.parameters(),lr=3e-4)
     Critic_optim = optim.Adam(Critic.parameters(),lr=1e-4)
@@ -154,8 +145,12 @@ if __name__=="__main__":
         train_loader = DataLoader(buffer_dataset, batch_size = mb_size, shuffle=True)
         kl = PPO_Update(Actor,Critic,train_loader,Actor_optim,Critic_optim,epochs,clip,device)
 
-        print(f"{itr+1}. Average Episode Length for all workers - {replay_buffer.episode_length.mean()}, KL = {kl}")
-        if replay_buffer.episode_length.mean() >= 6.0:
+        flags = replay_buffer.term_flags.mean(axis=0).round(2)          # fraction of episodes ended by [th, gamma, xi, z]
+        std = Actor.log_std.exp().detach().cpu().numpy().round(3)       # current policy std per motor
+
+        print(f"{itr+1}. Avg Episode Length - {replay_buffer.episode_length.mean():.3f} s, KL = {kl:.4f}, "
+            f"flags [th,gamma,xi,z] = {flags}, std = {std}")
+        if replay_buffer.episode_length.mean() >= 9.5:
             break
 
     for q in worker_inputs:
@@ -164,8 +159,8 @@ if __name__=="__main__":
         p.join()
 
     tf = time.time()
-    torch.save(Actor.state_dict(),"/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_8_Actor_5W.pth")
-    torch.save(Critic.state_dict(),"/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_8_Critic_5W.pth")
+    torch.save(Actor.state_dict(),"/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_3_Actor.pth")
+    torch.save(Critic.state_dict(),"/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_3_Critic.pth")
 
     wall_clock_time_min = np.floor((tf -t0)/60)
     wall_clock_time_sec = (tf - t0)%60
