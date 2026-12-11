@@ -8,7 +8,7 @@ import torch.nn as nn
 import torch.nn.functional as f
 
 xml_path = "/mnt/c/Users/Admin/Documents/Github/Hoverboard_RL_Controls/Hoverboard_MJCF_Files/hoverboard_4.xml"
-weights  = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_2_Actor.pth"
+weights  = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_5_Actor.pth"
 
 model = mujoco.MjModel.from_xml_path(xml_path)
 data  = mujoco.MjData(model)
@@ -83,7 +83,7 @@ def failed():
 # =================================================================================================================================================================================================================
 #Initial condition
 data.qpos[th_id]    = np.deg2rad(15)
-data.qpos[gamma_id] = np.deg2rad(-15)
+data.qpos[gamma_id] = np.deg2rad(15)
 mujoco.mj_forward(model, data)
 
 # =================================================================================================================================================================================================================
