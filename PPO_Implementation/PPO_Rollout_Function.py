@@ -37,8 +37,8 @@ def Rollout(env,Actor,Critic,device):
         else:
             last_tensor = torch.tensor(obs, dtype=torch.float32, device=device).unsqueeze(0)
             last_value = Critic(last_tensor).item()
-
-    return obs_list,log_prob_list,raw_action_list,critic_list,rewards,last_value
+    flags = env._check_done()[1:] if terminate else (False,False,False,False)
+    return obs_list,log_prob_list,raw_action_list,critic_list,rewards,last_value, flags
 
 # Single Step Advantage Returns
 #def Advantage(critic_list,rewards,last_value,discount_factor):
@@ -78,9 +78,11 @@ def Batch_Rollout(env,Actor,Critic,batchsize,discount_factor,device):
     batch_advantage = []
     batch_targets = []
     episode_length = []
+    term_flags = []
 
     for i in range(batchsize):
-        obs_list,log_prob_list,raw_action_list,critic_list,rewards,last_value = Rollout(env,Actor,Critic,device)
+        obs_list,log_prob_list,raw_action_list,critic_list,rewards,last_value, flags = Rollout(env,Actor,Critic,device)
+        term_flags.append(flags)
         episode_length.append(len(rewards)*env.dt_ctrl)
         advantage_list,targets_list = Advantage(critic_list,rewards,last_value,discount_factor)
         batch_obs.extend(obs_list)
@@ -95,4 +97,5 @@ def Batch_Rollout(env,Actor,Critic,batchsize,discount_factor,device):
     batch_advantage = np.concatenate(batch_advantage)
     batch_targets = np.concatenate(batch_targets)
     episode_length = np.array(episode_length)
-    return batch_obs,batch_advantage,batch_targets,batch_log_probs,batch_action,episode_length
+    term_flags = np.array(term_flags, dtype=np.float32)
+    return batch_obs,batch_advantage,batch_targets,batch_log_probs,batch_action,episode_length, term_flags
