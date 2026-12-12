@@ -11,6 +11,7 @@ class Hoverboard(gymnasium.Env):
         self.hbmodel = mujoco.MjModel.from_xml_path(XML_path)
         self.hbdata = mujoco.MjData(self.hbmodel)
         self.step_count = 0                                                                                                                     # Step counter in Mujoco Step function
+        self.R = self.hbmodel.body("chassis").pos[2]
         self.h = self.hbmodel.body("pendulum_mass").pos[2]
 
         ## Hoverboard Data
@@ -109,19 +110,27 @@ class Hoverboard(gymnasium.Env):
         return status,status_th,status_gamma,status_xi,status_z
 
     def _compute_reward(self, terminated):
+        # Position Term
         angle_scale = 0.2#np.deg2rad(20)
         th = self.hbdata.qpos[self.th]
         gamma = self.hbdata.qpos[self.gamma]
         xi = self.hbdata.qpos[self.xi]
         z = self.hbdata.qpos[self.z]
 
+        # Velocity Term
+        v_long = self.R*(self.hbdata.qvel[self.phidot_R] + self.hbdata.qvel[self.phidot_L])/2
+        yawrate = self.hbdata.qvel[self.psidot]
+
+        # Rewards
         alive_bonus = 1
         balance_reward = -(th/angle_scale)**2 - (gamma/angle_scale)**2
-        xi_pen = (xi / np.deg2rad(5))**2
-        z_pen  = (z / 0.1)**2
+        xi_penalty = 0.5*(xi / np.deg2rad(5))**2
+        z_penalty  = 0.5*(z / 0.1)**2
+        v_penalty = 0.05*min((v_long/0.2)**2, 4)
+        yawrate_penalty = 0.05*min((yawrate/0.5)**2, 4)
         
-        reward = alive_bonus + balance_reward - 0.5*xi_pen - 0.5*z_pen
+        reward = alive_bonus + balance_reward - xi_penalty - z_penalty - v_penalty - yawrate_penalty
         if terminated:
-            reward -= 100
+            reward -= 20
         return reward
         
