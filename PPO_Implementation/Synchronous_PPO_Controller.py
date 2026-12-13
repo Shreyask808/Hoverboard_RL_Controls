@@ -18,11 +18,11 @@ from PPO_Implementation.PPO_Rollout_Function import Batch_Rollout
 # =================================================================================================================================================================================================================
 # Parallel Workers definition
 Hbd_path = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/Hoverboard_MJCF_Files/hoverboard_4.xml"
-N_workers = 5
+N_workers = 10
 input_dim = 11
-Actor_Weights = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_5_Actor.pth"
-Critic_Weights = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_5_Critic.pth"
-alpha = 0.0017
+Actor_Weights = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_4_Actor.pth"
+Critic_Weights = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_4_Critic.pth"
+alpha = 0.002
 
 @dataclass
 class Batch:
@@ -149,7 +149,7 @@ if __name__=="__main__":
             train_loader = DataLoader(buffer_dataset, batch_size = mb_size, shuffle=True)
             kl = PPO_Update(Actor,Critic,train_loader,Actor_optim,Critic_optim,epochs,clip,device)
 
-            flags = replay_buffer.term_flags.mean(axis=0).round(3)
+            flags = replay_buffer.term_flags.mean(axis=0).round(4)
             std = Actor.log_std.exp().detach().cpu().numpy().round(3)
 
             print(f"{itr+1}. Avg Episode Length - {replay_buffer.episode_length.mean():.3f} s, KL = {kl:.4f}, "
@@ -162,8 +162,8 @@ if __name__=="__main__":
         print("\nInterrupted - saving weights.")
     
     tf = time.time()
-    torch.save(Actor.state_dict(),"/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_6_Actor.pth")
-    torch.save(Critic.state_dict(),"/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_6_Critic.pth")
+    torch.save(Actor.state_dict(),"/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_5_Actor_disturb.pth")
+    torch.save(Critic.state_dict(),"/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_5_Critic_disturb.pth")
 
     for q in worker_inputs:
         q.put(None)
