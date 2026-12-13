@@ -40,19 +40,6 @@ def Rollout(env,Actor,Critic,device):
     flags = env._check_done()[1:] if terminate else (False,False,False,False)
     return obs_list,log_prob_list,raw_action_list,critic_list,rewards,last_value, flags
 
-# Single Step Advantage Returns
-#def Advantage(critic_list,rewards,last_value,discount_factor):
-#    current_value = np.array(critic_list, dtype=np.float32)
-#    next_value = np.array(critic_list[1:] + [last_value], dtype=np.float32)
-#    rewards = np.array(rewards, dtype=np.float32)
-#    advantage_list = []
-#    targets_list = []
-
-#    targets_list = rewards + discount_factor*next_value
-#    advantage_list = targets_list - current_value
-
-#    return advantage_list,targets_list
-
 # GAE Advantage setup
 def Advantage(critic_list,rewards,last_value,discount_factor):
     GAE = 0.95
