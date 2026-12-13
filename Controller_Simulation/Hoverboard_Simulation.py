@@ -10,10 +10,10 @@ import matplotlib.pyplot as plt
 # =================================================================================================================================================================================================================
 # Settings
 xml_path = "/mnt/c/Users/Admin/Documents/Github/Hoverboard_RL_Controls/Hoverboard_MJCF_Files/hoverboard_4.xml"
-weights  = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_5_Actor_disturb.pth"
+weights  = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/Hoverboard_Controllers/PPO_disturbed_training_Actor.pth"
 
 duration = 600                                           # simulated time [s]
-th0_deg, gamma0_deg = 5, 0                               # initial tilts [deg]
+th0_deg, gamma0_deg = 10, 0                               # initial tilts [deg]
 
 # Rider-sway disturbance (internal torque on the rider-board hinges), same as Hoverboard.step() in training
 rid_sigma = np.array([15.0, 10.0])                       # stationary std of the torque [N.m] for [th, gamma]
