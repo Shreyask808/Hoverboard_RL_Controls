@@ -20,8 +20,8 @@ from PPO_Implementation.PPO_Rollout_Function import Batch_Rollout
 Hbd_path = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/Hoverboard_MJCF_Files/hoverboard_4.xml"
 N_workers = 10
 input_dim = 11
-Actor_Weights = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_4_Actor.pth"
-Critic_Weights = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_4_Critic.pth"
+Actor_Weights = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/Hoverboard_Controllers/PPO_undisturbed_training_Actor.pth"
+Critic_Weights = "/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/Hoverboard_Controllers/PPO_undisturbed_training_Critic.pth"
 alpha = 0.002
 
 @dataclass
@@ -162,8 +162,8 @@ if __name__=="__main__":
         print("\nInterrupted - saving weights.")
     
     tf = time.time()
-    torch.save(Actor.state_dict(),"/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_5_Actor_disturb.pth")
-    torch.save(Critic.state_dict(),"/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/PPO_Implementation/PPO_attempt_5_Critic_disturb.pth")
+    torch.save(Actor.state_dict(),"/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/Hoverboard_Controllers/PPO_disturbed_training_Actor.pth")
+    torch.save(Critic.state_dict(),"/mnt/c/Users/admin/Documents/Github/Hoverboard_RL_Controls/Hoverboard_Controllers/PPO_disturbed_training_Critic.pth")
 
     for q in worker_inputs:
         q.put(None)
